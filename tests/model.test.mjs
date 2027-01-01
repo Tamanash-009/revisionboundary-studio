@@ -1,0 +1,15 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {sample,validate,split,parseCSV,toCSV,trainStudy,predict,fit,evaluate,makeNote,HEAD,LABELS} from '../src/model.mjs';
+test('reproducible seeded sample',()=>assert.deepEqual(sample(),sample()));
+test('all projects disjoint from holdout',()=>{let {train,test}=split(sample());let tr=new Set(train.map(r=>r.project)); assert(test.every(r=>!tr.has(r.project)))});
+test('CSV exact roundtrip',()=>assert.deepEqual(parseCSV(toCSV(sample())),sample()));
+test('wrong header rejected',()=>assert.throws(()=>parseCSV('wrong\n1,2'),/header/));
+test('empty feature rejected',()=>assert.throws(()=>parseCSV(toCSV(sample()).replace('demo_01,','demo_01,,').replace(/,0,/,',')),/Invalid/));
+test('hostile project code rejected',()=>{let a=sample();a[0].project='=SUM(1)';assert.throws(()=>validate(a),/Invalid/)});
+test('too few project groups rejected',()=>assert.throws(()=>split(sample().map(r=>({...r,project:'only'}))),/six/));
+test('missing training class rejected',()=>assert.throws(()=>trainStudy(sample().map(r=>({...r,label:'included'}))),/three/));
+test('trained probabilities finite and sum to one',()=>{let s=trainStudy(sample());let p=predict(s.model,[0,1,0,1,2,2,1]);assert(Math.abs(p.probs.reduce((a,b)=>a+b,0)-1)<1e-9);assert(p.probs.every(v=>Number.isFinite(v)&&v>=0&&v<=1))});
+test('actual model changes with labels',()=>{let a=sample(),b=a.map(r=>({...r,label:LABELS[(LABELS.indexOf(r.label)+1)%3]}));let x=[1,1,1,0,0,0,0];let p=predict(fit(a),x).probs,q=predict(fit(b),x).probs;assert(Math.abs(p[0]-q[0])>.1)});
+test('holdout exact membership unchanged by reviewer feedback',()=>{let a=sample(),b=[...a,{project:'feedback_test',x:[1,0,0,0,2,2,0],label:'clarify'}];let first=split(a),second=split(b);assert.deepEqual(first.test,second.test);assert.equal(second.train.length,first.train.length+1)});
+test('model metrics count every case, compare baseline',()=>{let s=trainStudy(sample());assert.equal(s.metrics.confusion.flat().reduce((a,b)=>a+b),s.testCount);assert(s.metrics.loss<s.metrics.baselineLoss);assert(s.metrics.accuracy>s.metrics.baseline)});
+test('unknown request can abstain',()=>{let s=trainStudy(sample());let candidates=[];for(let n=0;n<2187;n++){let x=Array.from({length:7},(_,i)=>Math.floor(n/3**i)%3);if(predict(s.model,x).abstain)candidates.push(x)}assert(candidates.length>0)});
+test('note clearly not contract decision',()=>{let s=trainStudy(sample()),x=[1,1,0,2,0,0,0];let n=makeNote(predict(s.model,x),x);assert(n.includes('NOT AN APPROVAL OR CONTRACT DECISION'));assert(n.includes('Do not send'))});

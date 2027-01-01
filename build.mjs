@@ -1,0 +1,1 @@
+import {mkdir,cp,copyFile,writeFile} from 'node:fs/promises';await mkdir('dist',{recursive:true});await cp('public','dist',{recursive:true});await copyFile('src/model.mjs','dist/model.mjs');console.log('Built deterministic static app in dist');
