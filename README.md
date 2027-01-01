@@ -2,7 +2,7 @@
 
 **A local-first ML review desk for freelancers who need to distinguish an included revision, missing specification, and potential scope expansion.**
 
-> Release status: verified local static build and real Chromium browser tests. Public source release; live deployment verification pending.
+> Release status: verified local static build and real Chromium browser tests. Public source release. **[Open the live demo](https://revisionboundary-studio.vercel.app/).**
 
 ![Actual desktop application preview: a completed model evaluation with the abstention and review controls](docs/screenshots/review-desktop.png)
 
